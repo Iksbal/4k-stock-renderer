@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal 4K Stock Code-to-MP4 Renderer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#09090b',
+              panel: '#111114',
+              card: '#18181b',
+              border: '#27272a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', sans-serif;
+    }
+    /* Custom minimalist scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+
+    /* Checkerboard backdrop for preview stage */
+    .stage-grid {
+      background-color: #070709;
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Range slider styling */
+    input[type="range"].scrubber {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].scrubber::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #27272a;
+    }
+    input[type="range"].scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: #38bdf8;
+      border: 2px solid #09090b;
+      margin-top: -4px;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-studio-bg text-zinc-100 selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 border-b border-studio-border bg-studio-panel/95 backdrop-blur-md px-4 sm:px-6 py-3">
+    <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white leading-tight">
+            Universal 4K Stock Code-to-MP4 Renderer
+          </h1>
+          <p class="text-[11px] text-zinc-400">
+            Offline WebCodecs H.264 4K Engine &bull; Adobe Stock / Pond5 / Shutterstock Ready
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <span id="webcodecsBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900 border border-studio-border text-zinc-300 font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          Checking WebCodecs...
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast / Status Notification Area -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Main Workspace Split Layout -->
+  <main class="flex-1 max-w-[1680px] w-full mx-auto p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- LEFT PANEL: Code Input & Render Settings -->
+    <section class="lg:col-span-5 flex flex-col gap-4 min-w-0">
+
+      <!-- Code Editor Card -->
+      <div class="flex flex-col rounded-2xl bg-studio-panel border border-studio-border overflow-hidden shadow-xl">
+        <div class="flex items-center justify-between px-4 py-2.5 border-b border-studio-border bg-zinc-900/60">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Animation JS Code</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              id="resetSampleBtn"
+              type="button"
+              class="text-[11px] px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition"
+              title="Kembalikan kode contoh default"
+            >
+              Reset Sample
+            </button>
+            <button
+              id="applyCodeBtn"
+              type="button"
+              class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-zinc-950 transition shadow-md shadow-sky-500/20 flex items-center gap-1.5"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              Apply &amp; Preview Code
+            </button>
+          </div>
+        </div>
+
+        <div class="relative">
+          <textarea
+            id="codeEditor"
+            spellcheck="false"
+            class="w-full h-[360px] sm:h-[410px] p-4 bg-[#0b0b0e] text-zinc-200 font-mono text-xs leading-relaxed resize-y focus:outline-none focus:ring-1 focus:ring-sky-500/50"
+            placeholder="// Definisikan window.STOCK_META dan window.drawFrame(ctx, W, H, frame, totalFrames)"
+          ></textarea>
+        </div>
+
+        <!-- Error / Validation Console -->
+        <div id="codeErrorBox" class="hidden px-4 py-3 bg-rose-950/60 border-t border-rose-500/40 text-rose-200 text-xs font-mono whitespace-pre-wrap break-words"></div>
+
+        <!-- Active Metadata Preview Bar -->
+        <div class="px-4 py-2.5 border-t border-studio-border bg-zinc-900/40 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+          <div class="truncate max-w-full">
+            <span class="text-zinc-500">Output File:</span>
+            <span id="metaFilenamePreview" class="font-mono text-sky-300 ml-1">futuristic_cyan_3d_digital_wave_4k.mp4</span>
+          </div>
+          <span class="text-zinc-500">Tip: <kbd class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">Ctrl</kbd>+<kbd class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">Enter</kbd> to Apply</span>
+        </div>
+      </div>
+
+      <!-- Render Settings & Export Controls Card -->
+      <div class="rounded-2xl bg-studio-panel border border-studio-border p-4 flex flex-col gap-4 shadow-xl">
+        <div class="grid grid-cols-12 gap-3">
+          <!-- Aspect Ratio Selector -->
+          <div class="col-span-6">
+            <label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Aspect Ratio (4K UHD)</label>
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-zinc-950 border border-studio-border">
+              <button
+                id="ratio169Btn"
+                type="button"
+                class="py-1.5 px-2 rounded-lg text-xs font-semibold transition bg-sky-500/20 text-sky-300 border border-sky-500/40"
+              >
+                16:9
+              </button>
+              <button
+                id="ratio916Btn"
+                type="button"
+                class="py-1.5 px-2 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-zinc-200 border border-transparent"
+              >
+                9:16
+              </button>
+            </div>
+          </div>
+
+          <!-- FPS Selector (Stock Video Standards) -->
+          <div class="col-span-3">
+            <label for="fpsInput" class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">FPS</label>
+            <select
+              id="fpsInput"
+              class="w-full px-2 py-2 rounded-xl bg-zinc-950 border border-studio-border focus:border-sky-500 text-xs font-mono text-white text-center focus:outline-none cursor-pointer"
+              title="Pilih Framerate Standar Stock Video"
+            >
+              <option value="24">24</option>
+              <option value="25">25</option>
+              <option value="30" selected>30</option>
+              <option value="60">60</option>
+            </select>
+          </div>
+
+          <!-- Duration Input -->
+          <div class="col-span-3">
+            <label for="durationInput" class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-1.5">Durasi (s)</label>
+            <input
+              id="durationInput"
+              type="number"
+              min="1"
+              max="60"
+              step="1"
+              value="10"
+              class="w-full px-2 py-2 rounded-xl bg-zinc-950 border border-studio-border focus:border-sky-500 text-xs font-mono text-white text-center focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <!-- Render Progress Bar Card (Hidden when idle) -->
+        <div id="renderProgressCard" class="hidden rounded-xl bg-zinc-950 border border-sky-500/30 p-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-xs">
+            <span id="renderStatusLabel" class="font-medium text-sky-300">Initializing WebCodecs...</span>
+            <span id="renderPercentLabel" class="font-mono font-semibold text-white">0%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-zinc-800 overflow-hidden">
+            <div id="renderProgressBar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-100" style="width: 0%"></div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-zinc-400 font-mono">
+            <span id="renderFrameLabel">Frame 0 / 300</span>
+            <span id="renderEtaLabel">ETA: --s</span>
+          </div>
+          <button
+            id="cancelRenderBtn"
+            type="button"
+            class="mt-1 w-full py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold transition"
+          >
+            Cancel Render
+          </button>
+        </div>
+
+        <!-- Export Action Buttons -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            id="renderMp4Btn"
+            type="button"
+            class="py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 hover:from-sky-400 hover:to-indigo-400 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs sm:text-sm shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+            </svg>
+            Render &amp; Download 4K MP4
+          </button>
+
+          <button
+            id="downloadCsvBtn"
+            type="button"
+            class="py-3 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 disabled:opacity-50 disabled:cursor-not-allowed border border-zinc-700 text-zinc-100 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2"
+          >
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Download Adobe Stock CSV
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: Live Preview & Scrubber -->
+    <section class="lg:col-span-7 flex flex-col gap-4 min-w-0">
+      <div class="flex-1 rounded-2xl bg-studio-panel border border-studio-border flex flex-col overflow-hidden shadow-xl">
+
+        <!-- Preview Status Header -->
+        <div class="px-4 py-3 border-b border-studio-border bg-zinc-900/60 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-studio-border font-mono text-sky-300" id="statusResBadge">
+              3840 &times; 2160 (4K UHD)
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-studio-border font-mono text-zinc-300" id="statusFpsBadge">
+              30 FPS &bull; 300 Frames &bull; Silent
+            </span>
+          </div>
+
+          <div id="loopBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-950 border border-studio-border text-[11px] font-medium text-zinc-300">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            Checking Seamless Loop...
+          </div>
+        </div>
+
+        <!-- Responsive Fit-to-Box Canvas Stage -->
+        <div id="stageContainer" class="flex-1 stage-grid min-h-[340px] sm:min-h-[460px] p-4 sm:p-6 flex items-center justify-center overflow-hidden relative">
+          <div id="canvasFrame" class="relative shadow-2xl shadow-black/80 rounded-xl overflow-hidden border border-zinc-800 bg-black flex items-center justify-center">
+            <canvas id="previewCanvas" class="block w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <!-- Playback Controls & Timeline Frame Scrubber -->
+        <div class="px-4 py-3.5 border-t border-studio-border bg-zinc-900/70 flex flex-col gap-3">
+          <div class="flex items-center gap-3">
+            <!-- Play / Pause Button -->
+            <button
+              id="playPauseBtn"
+              type="button"
+              class="w-10 h-10 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 flex items-center justify-center transition shadow-md shadow-sky-500/20 shrink-0"
+              title="Play / Pause Preview (Space)"
+            >
+              <svg id="pauseIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+              <svg id="playIcon" class="w-4 h-4 hidden ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            </button>
+
+            <!-- Step Backward / Forward -->
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                id="prevFrameBtn"
+                type="button"
+                class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition"
+                title="Previous Frame"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <button
+                id="nextFrameBtn"
+                type="button"
+                class="p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition"
+                title="Next Frame"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- Timeline Scrubber -->
+            <div class="flex-1 flex flex-col gap-1 min-w-0">
+              <input
+                id="frameScrubber"
+                type="range"
+                min="0"
+                max="299"
+                value="0"
+                class="scrubber w-full"
+              />
+            </div>
+
+            <!-- Frame & Timecode Display -->
+            <div class="text-right font-mono text-xs shrink-0 min-w-[110px]">
+              <div id="frameCounterText" class="text-white font-semibold">0 / 299</div>
+              <div id="timecodeText" class="text-[10px] text-zinc-400">00.00s / 10.00s</div>
+            </div>
+          </div>
+
+          <!-- Metadata Summary Strip -->
+          <div class="pt-2.5 border-t border-studio-border/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+            <div class="truncate max-w-full sm:max-w-[70%]">
+              <span class="text-zinc-500">Title:</span>
+              <span id="metaTitlePreview" class="text-zinc-200 ml-1">Futuristic Cyan 3D Digital Wave Seamless Loop</span>
+            </div>
+            <div>
+              <span class="text-zinc-500">Keywords:</span>
+              <span id="metaKeywordCount" class="font-mono text-emerald-400 ml-1">0</span>
+              <span class="text-zinc-600 mx-1.5">|</span>
+              <span class="text-zinc-500">Cat:</span>
+              <span id="metaCategoryPreview" class="font-mono text-zinc-300 ml-1">11</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { Muxer, ArrayBufferTarget } from 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/+esm';
+
+    // =========================================================================
+    // 1. DEFAULT SAMPLE CODE (Futuristic Cyan 3D Digital Wave Seamless Loop)
+    // =========================================================================
+    const DEFAULT_SAMPLE_CODE = `// 1. Metadata untuk nama file MP4 & Adobe Stock CSV
+window.STOCK_META = {
+  filename: "futuristic_cyan_3d_digital_wave_4k_loop.mp4",
+  title: "Futuristic Cyan 3D Digital Neural Wave Abstract Technology Background Seamless Loop",
+  keywords: "abstract, technology, digital, wave, 3d, cyan, blue, futuristic, network, data, ai, artificial intelligence, cyber, matrix, particles, grid, glowing, neon, science, innovation, motion, background, seamless, loop, 4k, uhd, modern, dark, obsidian, energy, flow, connection, neural, big data, virtual, cyberspace, tech, visualization, electronic, minimal",
+  category: 11
+};
+
+// 2. Fungsi Render Frame-by-Frame (100% Mathematically Seamless Loop)
+window.drawFrame = function(ctx, W, H, frame, totalFrames) {
+  // Fase sudut 0 -> 2*PI agar Frame 0 dan Frame totalFrames identik
+  const t = (frame / totalFrames) * Math.PI * 2;
+  const minDim = Math.min(W, H);
+  const cx = W * 0.5;
+  const cy = H * 0.54;
+
+  // --- A. Latar Belakang Deep Obsidian & Ambient Radial Glow ---
+  const bgGrad = ctx.createRadialGradient(cx, H * 0.35, minDim * 0.05, cx, H * 0.5, Math.max(W, H) * 0.85);
+  bgGrad.addColorStop(0, '#071b2e');
+  bgGrad.addColorStop(0.45, '#040c18');
+  bgGrad.addColorStop(1, '#020408');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Horizon atmospheric glow
+  const horizonGlow = ctx.createRadialGradient(cx, H * 0.42, 0, cx, H * 0.42, W * 0.55);
+  horizonGlow.addColorStop(0, 'rgba(14, 165, 233, 0.22)');
+  horizonGlow.addColorStop(0.5, 'rgba(6, 182, 212, 0.07)');
+  horizonGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = horizonGlow;
+  ctx.fillRect(0, 0, W, H);
+
+  // --- B. Partikel Bokeh Melayang (Deterministic & Seamless) ---
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const bokehCount = 48;
+  for (let i = 0; i < bokehCount; i++) {
+    const seed = (i + 1) * 137.508;
+    const baseX = ((Math.sin(seed * 1.3) * 0.5 + 0.5) * W);
+    const baseY = ((Math.cos(seed * 0.7) * 0.5 + 0.5) * H * 0.72);
+    const driftX = Math.sin(t + seed) * (W * 0.018);
+    const driftY = Math.cos(t * 2 + seed) * (H * 0.015);
+    const x = baseX + driftX;
+    const y = baseY + driftY;
+    const pulse = 0.55 + 0.45 * Math.sin(t * 2 + i * 0.9);
+    const r = (minDim * 0.002 + (i % 5) * minDim * 0.0018) * pulse;
+
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3.2);
+    g.addColorStop(0, \`rgba(125, 211, 252, \${0.45 * pulse})\`);
+    g.addColorStop(0.4, \`rgba(34, 211, 238, \${0.16 * pulse})\`);
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // --- C. 3D Perspective Neural Wave Mesh ---
+  const cols = 44;
+  const rows = 28;
+  const fov = minDim * 1.05;
+  const camY = -minDim * 0.24;
+  const camZ = -minDim * 0.62;
+  const spanX = W * 1.55;
+  const spanZ = minDim * 2.15;
+
+  const points = new Array(rows);
+  for (let rz = 0; rz < rows; rz++) {
+    points[rz] = new Array(cols);
+    const vz = rz / (rows - 1); // 0 (dekat) -> 1 (jauh)
+    const worldZ = vz * spanZ - camZ;
+
+    for (let cxIdx = 0; cxIdx < cols; cxIdx++) {
+      const vx = cxIdx / (cols - 1) - 0.5;
+      const worldX = vx * spanX;
+
+      // Gelombang multi-harmonik yang 100% periodik terhadap t (0..2PI)
+      const wave1 = Math.sin(vx * Math.PI * 4.0 + t) * Math.cos(vz * Math.PI * 3.0 - t);
+      const wave2 = Math.sin((vx * 2.5 - vz * 2.0) * Math.PI * 2.0 + t * 2.0) * 0.45;
+      const wave3 = Math.cos((vx * 1.5 + vz * 3.5) * Math.PI * 2.0 - t) * 0.3;
+      const elevation = (wave1 + wave2 + wave3) * (minDim * 0.085);
+
+      const worldY = elevation - camY;
+      const scale = fov / (worldZ + minDim * 0.35);
+      const sx = cx + worldX * scale;
+      const sy = cy + worldY * scale;
+
+      points[rz][cxIdx] = {
+        x: sx,
+        y: sy,
+        scale,
+        depth: 1 - vz, // 1 = dekat kamera, 0 = jauh di horizon
+        elev: wave1 + wave2
+      };
+    }
+  }
+
+  // Gambar garis mesh horizontal & longitudinal dari belakang ke depan
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+
+  for (let rz = rows - 1; rz >= 0; rz--) {
+    const depth = 1 - rz / (rows - 1);
+    const alpha = Math.pow(depth, 1.35) * 0.48;
+    ctx.lineWidth = Math.max(0.75, depth * minDim * 0.0014);
+
+    // Garis horizontal (ribbon)
+    ctx.beginPath();
+    for (let cxIdx = 0; cxIdx < cols; cxIdx++) {
+      const p = points[rz][cxIdx];
+      if (cxIdx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = \`rgba(56, 189, 248, \${alpha})\`;
+    ctx.stroke();
+
+    // Garis penghubung antar baris (depth grid)
+    if (rz < rows - 1) {
+      ctx.beginPath();
+      for (let cxIdx = 0; cxIdx < cols; cxIdx += 2) {
+        const p1 = points[rz][cxIdx];
+        const p2 = points[rz + 1][cxIdx];
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+      }
+      ctx.strokeStyle = \`rgba(14, 165, 233, \${alpha * 0.55})\`;
+      ctx.stroke();
+    }
+
+    // Node cahaya pada puncak gelombang dengan efek depth-of-field
+    for (let cxIdx = 0; cxIdx < cols; cxIdx++) {
+      const p = points[rz][cxIdx];
+      const energy = Math.max(0, Math.min(1, (p.elev + 1.1) * 0.48));
+      const dotR = Math.max(0.8, p.scale * minDim * 0.0036 * (0.65 + energy * 0.85));
+      const nodeAlpha = Math.pow(depth, 1.15) * (0.35 + energy * 0.65);
+
+      // Halo glow pada titik terang
+      if (energy > 0.52 && depth > 0.2) {
+        const glowR = dotR * 4.2;
+        const ng = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glowR);
+        ng.addColorStop(0, \`rgba(186, 230, 253, \${nodeAlpha * 0.85})\`);
+        ng.addColorStop(0.35, \`rgba(34, 211, 238, \${nodeAlpha * 0.35})\`);
+        ng.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = ng;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, glowR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Inti titik
+      ctx.fillStyle = \`rgba(224, 242, 254, \${nodeAlpha})\`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, dotR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+
+  // --- D. Subtle Cinematic Vignette ---
+  const vig = ctx.createRadialGradient(cx, H * 0.5, minDim * 0.35, cx, H * 0.5, Math.max(W, H) * 0.78);
+  vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  vig.addColorStop(1, 'rgba(2, 4, 8, 0.72)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+};`;
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      aspectRatio: '16:9', // '16:9' (3840x2160) | '9:16' (2160x3840)
+      fps: 30,
+      durationSec: 10,
+      isPlaying: true,
+      currentFrame: 0,
+      lastFrameTime: 0,
+      isRendering: false,
+      cancelRequested: false,
+      drawFrameFn: null,
+      stockMeta: {
+        filename: 'procedural_stock_4k.mp4',
+        title: 'Procedural 4K Stock Animation',
+        keywords: 'abstract, motion, background, 4k, loop',
+        category: 11
+      }
+    };
+
+    // DOM References
+    const codeEditor = document.getElementById('codeEditor');
+    const codeErrorBox = document.getElementById('codeErrorBox');
+    const previewCanvas = document.getElementById('previewCanvas');
+    const previewCtx = previewCanvas.getContext('2d', { alpha: false });
+    const stageContainer = document.getElementById('stageContainer');
+    const canvasFrame = document.getElementById('canvasFrame');
+    const frameScrubber = document.getElementById('frameScrubber');
+    const frameCounterText = document.getElementById('frameCounterText');
+    const timecodeText = document.getElementById('timecodeText');
+    const playIcon = document.getElementById('playIcon');
+    const pauseIcon = document.getElementById('pauseIcon');
+    const loopBadge = document.getElementById('loopBadge');
+
+    // =========================================================================
+    // 3. HELPERS (Resolution, Toast, CSV Escaping)
+    // =========================================================================
+    function getExportResolution() {
+      return state.aspectRatio === '16:9'
+        ? { width: 3840, height: 2160 }
+        : { width: 2160, height: 3840 };
+    }
+
+    function getPreviewResolution() {
+      // Lightweight 1/4th scale of 4K for silky-smooth real-time preview
+      return state.aspectRatio === '16:9'
+        ? { width: 960, height: 540 }
+        : { width: 540, height: 960 };
+    }
+
+    function getTotalFrames() {
+      return Math.max(1, Math.round(state.durationSec * state.fps));
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const styles = {
+        info: 'bg-zinc-900 border-sky-500/40 text-sky-200',
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-medium backdrop-blur-md transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    function sanitizeFilename(name) {
+      let clean = String(name || 'stock_video_4k.mp4').trim();
+      clean = clean.replace(/[^a-zA-Z0-9._-]/g, '_');
+      if (!clean.toLowerCase().endsWith('.mp4')) clean += '.mp4';
+      return clean;
+    }
+
+    // =========================================================================
+    // 4. RESPONSIVE CANVAS FIT-TO-BOX LAYOUT
+    // =========================================================================
+    function fitPreviewCanvas() {
+      const res = getPreviewResolution();
+      if (previewCanvas.width !== res.width || previewCanvas.height !== res.height) {
+        previewCanvas.width = res.width;
+        previewCanvas.height = res.height;
+      }
+
+      const pad = 32;
+      const availW = Math.max(200, stageContainer.clientWidth - pad);
+      const availH = Math.max(200, stageContainer.clientHeight - pad);
+      const aspect = res.width / res.height;
+
+      let targetW = availW;
+      let targetH = targetW / aspect;
+      if (targetH > availH) {
+        targetH = availH;
+        targetW = targetH * aspect;
+      }
+
+      canvasFrame.style.width = `${Math.floor(targetW)}px`;
+      canvasFrame.style.height = `${Math.floor(targetH)}px`;
+      renderPreviewFrame(state.currentFrame);
+    }
+
+    // =========================================================================
+    // 5. SAFE USER CODE EVALUATION & SEAMLESS LOOP VALIDATOR
+    // =========================================================================
+    function applyUserCode(silentToast = false) {
+      const code = codeEditor.value;
+      codeErrorBox.classList.add('hidden');
+      codeErrorBox.textContent = '';
+
+      try {
+        // Clear previous globals before evaluating new code
+        window.STOCK_META = undefined;
+        window.drawFrame = undefined;
+
+        const runner = new Function(code);
+        runner();
+
+        if (typeof window.drawFrame !== 'function') {
+          throw new Error('Kode harus mendefinisikan fungsi: window.drawFrame = function(ctx, W, H, frame, totalFrames) { ... }');
+        }
+
+        // Test render on a tiny offscreen canvas to catch immediate runtime errors
+        const testCanvas = document.createElement('canvas');
+        testCanvas.width = 160;
+        testCanvas.height = 90;
+        const testCtx = testCanvas.getContext('2d');
+        window.drawFrame(testCtx, 160, 90, 0, getTotalFrames());
+
+        state.drawFrameFn = window.drawFrame;
+
+        // Parse metadata with safe defaults
+        const meta = window.STOCK_META && typeof window.STOCK_META === 'object' ? window.STOCK_META : {};
+        state.stockMeta = {
+          filename: sanitizeFilename(meta.filename || 'procedural_stock_4k.mp4'),
+          title: String(meta.title || 'Procedural 4K Stock Animation').trim(),
+          keywords: String(meta.keywords || 'abstract, background, motion, 4k, seamless, loop').trim(),
+          category: Number.isFinite(Number(meta.category)) ? Number(meta.category) : 11
+        };
+
+        updateMetaUI();
+        validateSeamlessLoop();
+        renderPreviewFrame(state.currentFrame);
+
+        if (!silentToast) {
+          showToast('Kode berhasil diterapkan ke Live Preview!', 'success');
+        }
+      } catch (err) {
+        codeErrorBox.textContent = `Runtime / Syntax Error:\n${err.message || err}`;
+        codeErrorBox.classList.remove('hidden');
+        showToast('Ada error pada kode JS. Cek kotak error di bawah editor.', 'error');
+      }
+    }
+
+    function updateMetaUI() {
+      document.getElementById('metaFilenamePreview').textContent = state.stockMeta.filename;
+      document.getElementById('metaTitlePreview').textContent = state.stockMeta.title;
+      document.getElementById('metaCategoryPreview').textContent = state.stockMeta.category;
+      const kwList = state.stockMeta.keywords.split(',').map(k => k.trim()).filter(Boolean);
+      document.getElementById('metaKeywordCount').textContent = kwList.length;
+    }
+
+    function validateSeamlessLoop() {
+      if (typeof state.drawFrameFn !== 'function') return;
+      try {
+        const total = getTotalFrames();
+        const w = 128;
+        const h = state.aspectRatio === '16:9' ? 72 : 128;
+        const c1 = document.createElement('canvas');
+        const c2 = document.createElement('canvas');
+        c1.width = c2.width = w;
+        c1.height = c2.height = h;
+
+        const ctx1 = c1.getContext('2d', { willReadFrequently: true });
+        const ctx2 = c2.getContext('2d', { willReadFrequently: true });
+
+        // Compare Frame 0 vs wrap-around Frame totalFrames (exact mathematical loop check)
+        state.drawFrameFn(ctx1, w, h, 0, total);
+        state.drawFrameFn(ctx2, w, h, total, total);
+
+        const d1 = ctx1.getImageData(0, 0, w, h).data;
+        const d2 = ctx2.getImageData(0, 0, w, h).data;
+
+        let diffSum = 0;
+        for (let i = 0; i < d1.length; i += 4) {
+          diffSum += Math.abs(d1[i] - d2[i]) + Math.abs(d1[i + 1] - d2[i + 1]) + Math.abs(d1[i + 2] - d2[i + 2]);
+        }
+        const avgDiff = diffSum / (w * h * 3);
+
+        if (avgDiff < 1.5) {
+          loopBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Seamless Loop Verified (Δ ${avgDiff.toFixed(2)})`;
+          loopBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-[11px] font-medium text-emerald-300';
+        } else {
+          loopBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Non-Seamless / Utility Clip (Δ ${avgDiff.toFixed(1)})`;
+          loopBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/50 border border-amber-500/30 text-[11px] font-medium text-amber-300';
+        }
+      } catch (e) {
+        loopBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> Loop Check Failed`;
+      }
+    }
+
+    // =========================================================================
+    // 6. PREVIEW RENDERER & PLAYBACK LOOP
+    // =========================================================================
+    function renderPreviewFrame(frameIdx) {
+      if (typeof state.drawFrameFn !== 'function') return;
+      const total = getTotalFrames();
+      const clamped = ((frameIdx % total) + total) % total;
+      state.currentFrame = clamped;
+
+      try {
+        previewCtx.save();
+        state.drawFrameFn(previewCtx, previewCanvas.width, previewCanvas.height, clamped, total);
+        previewCtx.restore();
+      } catch (err) {
+        state.isPlaying = false;
+        syncPlayButton();
+        codeErrorBox.textContent = `Draw Error on Frame ${clamped}:\n${err.message || err}`;
+        codeErrorBox.classList.remove('hidden');
+      }
+
+      frameScrubber.max = String(total - 1);
+      frameScrubber.value = String(clamped);
+      frameCounterText.textContent = `${clamped} / ${total - 1}`;
+      const curSec = (clamped / state.fps).toFixed(2).padStart(5, '0');
+      const totSec = (total / state.fps).toFixed(2).padStart(5, '0');
+      timecodeText.textContent = `${curSec}s / ${totSec}s`;
+    }
+
+    function syncPlayButton() {
+      playIcon.classList.toggle('hidden', state.isPlaying);
+      pauseIcon.classList.toggle('hidden', !state.isPlaying);
+    }
+
+    function animationLoop(timestamp) {
+      if (state.isPlaying && !state.isRendering) {
+        const interval = 1000 / state.fps;
+        if (!state.lastFrameTime) state.lastFrameTime = timestamp;
+        const delta = timestamp - state.lastFrameTime;
+        if (delta >= interval) {
+          state.lastFrameTime = timestamp - (delta % interval);
+          const total = getTotalFrames();
+          renderPreviewFrame((state.currentFrame + 1) % total);
+        }
+      }
+      requestAnimationFrame(animationLoop);
+    }
+
+    // =========================================================================
+    // 7. OFFLINE 4K WEBCODECS + MP4-MUXER ENGINE (ZERO FRAME DROP, SILENT)
+    // =========================================================================
+    async function selectSupportedCodecConfig(width, height, fps, bitrate) {
+      // Priority: H.264 High Profile 5.1 (<=30fps) or 5.2 (60fps) -> Fallbacks
+      const codecCandidates = fps > 30
+        ? [
+            'avc1.640034', // H.264 High Profile Level 5.2 (4K 60fps Standard)
+            'avc1.4d0034', // H.264 Main Profile Level 5.2
+            'avc1.640033', // H.264 High Profile Level 5.1
+            'avc1.4d0033', // H.264 Main Profile Level 5.1
+            'avc1.420033'  // H.264 Baseline Profile Level 5.1
+          ]
+        : [
+            'avc1.640033', // H.264 High Profile Level 5.1 (4K 30fps Standard)
+            'avc1.4d0033', // H.264 Main Profile Level 5.1 (Primary Fallback)
+            'avc1.640034', // H.264 High Profile Level 5.2
+            'avc1.4d0034', // H.264 Main Profile Level 5.2
+            'avc1.420033', // H.264 Baseline Profile Level 5.1
+            'avc1.64002a', // H.264 High Profile Level 4.2
+            'avc1.4d002a'  // H.264 Main Profile Level 4.2
+          ];
+
+      const accelModes = ['no-preference', 'prefer-hardware', 'prefer-software'];
+
+      for (const codec of codecCandidates) {
+        for (const hardwareAcceleration of accelModes) {
+          const config = {
+            codec,
+            width,
+            height,
+            bitrate,
+            framerate: fps,
+            hardwareAcceleration,
+            avc: { format: 'avc' }
+          };
+          try {
+            const support = await VideoEncoder.isConfigSupported(config);
+            if (support && support.supported) {
+              return config;
+            }
+          } catch (_) {
+            // Continue trying next candidate
+          }
+        }
+      }
+      return null;
+    }
+
+    function toggleRenderUI(rendering, totalFrames) {
+      document.getElementById('renderProgressCard').classList.toggle('hidden', !rendering);
+      document.getElementById('renderMp4Btn').disabled = rendering;
+      document.getElementById('downloadCsvBtn').disabled = rendering;
+      document.getElementById('applyCodeBtn').disabled = rendering;
+      document.getElementById('fpsInput').disabled = rendering;
+      document.getElementById('durationInput').disabled = rendering;
+
+      if (rendering) {
+        document.getElementById('renderProgressBar').style.width = '0%';
+        document.getElementById('renderPercentLabel').textContent = '0%';
+        document.getElementById('renderFrameLabel').textContent = `Frame 0 / ${totalFrames}`;
+        document.getElementById('renderEtaLabel').textContent = 'ETA: calculating...';
+      }
+    }
+
+    async function renderOffline4KMP4() {
+      if (state.isRendering) return;
+      if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
+        showToast('Browser Anda belum mendukung WebCodecs API. Gunakan Chrome/Edge terbaru.', 'error');
+        return;
+      }
+      if (typeof state.drawFrameFn !== 'function') {
+        showToast('Terapkan kode animasi yang valid terlebih dahulu.', 'error');
+        return;
+      }
+
+      const { width, height } = getExportResolution();
+      const fps = state.fps;
+      const totalFrames = getTotalFrames();
+      const bitrate = 30_000_000; // 30 Mbps Adobe Stock 4K Standard
+
+      state.isRendering = true;
+      state.cancelRequested = false;
+      const wasPlaying = state.isPlaying;
+      state.isPlaying = false;
+      syncPlayButton();
+      toggleRenderUI(true, totalFrames);
+
+      const statusLabel = document.getElementById('renderStatusLabel');
+      const percentLabel = document.getElementById('renderPercentLabel');
+      const progressBar = document.getElementById('renderProgressBar');
+      const frameLabel = document.getElementById('renderFrameLabel');
+      const etaLabel = document.getElementById('renderEtaLabel');
+
+      try {
+        statusLabel.textContent = 'Detecting H.264 4K Codec...';
+        const encoderConfig = await selectSupportedCodecConfig(width, height, fps, bitrate);
+        if (!encoderConfig) {
+          throw new Error(`Browser tidak mendukung encoding H.264 untuk resolusi ${width}x${height} @ ${fps}fps.`);
+        }
+
+        statusLabel.textContent = `Encoding 4K (${encoderConfig.codec})...`;
+
+        // 1. Setup MP4 Muxer (Silent / 0 Audio Tracks, FastStart for Web/Stock)
+        const target = new ArrayBufferTarget();
+        const muxer = new Muxer({
+          target,
+          video: {
+            codec: 'avc',
+            width,
+            height,
+            frameRate: fps
+          },
+          fastStart: 'in-memory',
+          firstTimestampBehavior: 'offset'
+        });
+
+        // 2. Setup WebCodecs VideoEncoder
+        let encoderError = null;
+        const encoder = new VideoEncoder({
+          output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+          error: (e) => { encoderError = e; }
+        });
+        encoder.configure(encoderConfig);
+
+        // 3. Dedicated Native 4K Offscreen Canvas
+        const renderCanvas = document.createElement('canvas');
+        renderCanvas.width = width;
+        renderCanvas.height = height;
+        const renderCtx = renderCanvas.getContext('2d', { alpha: false });
+
+        const frameDurationUs = Math.round(1_000_000 / fps);
+        const startTime = performance.now();
+
+        // 4. Offline Frame-by-Frame Render Loop
+        for (let frame = 0; frame < totalFrames; frame++) {
+          if (state.cancelRequested) {
+            encoder.close();
+            showToast('Render 4K dibatalkan.', 'info');
+            return;
+          }
+          if (encoderError) throw encoderError;
+
+          // Backpressure control so memory stays safe on 8GB RAM machines
+          while (encoder.encodeQueueSize > 8) {
+            await new Promise(r => setTimeout(r, 8));
+          }
+
+          renderCtx.save();
+          state.drawFrameFn(renderCtx, width, height, frame, totalFrames);
+          renderCtx.restore();
+
+          const timestampUs = Math.round((frame * 1_000_000) / fps);
+          const videoFrame = new VideoFrame(renderCanvas, {
+            timestamp: timestampUs,
+            duration: frameDurationUs
+          });
+
+          // Insert keyframe every 1 second for clean seeking & stock ingestion
+          const keyFrame = frame % fps === 0;
+          encoder.encode(videoFrame, { keyFrame });
+          videoFrame.close();
+
+          // Update UI Progress & yield to browser event loop
+          const done = frame + 1;
+          const pct = Math.round((done / totalFrames) * 100);
+          progressBar.style.width = `${pct}%`;
+          percentLabel.textContent = `${pct}%`;
+          frameLabel.textContent = `Frame ${done} / ${totalFrames}`;
+
+          const elapsedSec = (performance.now() - startTime) / 1000;
+          const estTotalSec = (elapsedSec / done) * totalFrames;
+          const remainSec = Math.max(0, Math.ceil(estTotalSec - elapsedSec));
+          etaLabel.textContent = `ETA: ${remainSec}s`;
+
+          // Yield every frame to keep Cancel button & progress responsive
+          await new Promise(r => setTimeout(r, 0));
+        }
+
+        // 5. Flush Encoder & Finalize MP4 Container
+        statusLabel.textContent = 'Finalizing MP4 Container...';
+        await encoder.flush();
+        encoder.close();
+        muxer.finalize();
+
+        const mp4Blob = new Blob([target.buffer], { type: 'video/mp4' });
+        const downloadUrl = URL.createObjectURL(mp4Blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = sanitizeFilename(state.stockMeta.filename);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 5000);
+
+        const sizeMB = (mp4Blob.size / (1024 * 1024)).toFixed(1);
+        showToast(`Render 4K selesai! ${a.download} (${sizeMB} MB)`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast(`Gagal render 4K: ${err.message || err}`, 'error');
+      } finally {
+        state.isRendering = false;
+        state.cancelRequested = false;
+        toggleRenderUI(false, totalFrames);
+        if (wasPlaying) {
+          state.isPlaying = true;
+          state.lastFrameTime = 0;
+          syncPlayButton();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. ADOBE STOCK CSV GENERATOR
+    // =========================================================================
+    function downloadAdobeStockCSV() {
+      const esc = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const filename = sanitizeFilename(state.stockMeta.filename);
+      const header = 'Filename,Title,Keywords,Category,Releases';
+      const row = [
+        esc(filename),
+        esc(state.stockMeta.title),
+        esc(state.stockMeta.keywords),
+        esc(state.stockMeta.category),
+        esc('')
+      ].join(',');
+
+      const csvContent = `${header}\n${row}\n`;
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename.replace(/\.mp4$/i, '_adobe_stock.csv');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+      showToast(`CSV berhasil diunduh: ${a.download}`, 'success');
+    }
+
+    // =========================================================================
+    // 9. SETTINGS SYNC & EVENT LISTENERS
+    // =========================================================================
+    function syncSettingsUI() {
+      const is169 = state.aspectRatio === '16:9';
+      const btn169 = document.getElementById('ratio169Btn');
+      const btn916 = document.getElementById('ratio916Btn');
+
+      btn169.className = is169
+        ? 'py-1.5 px-2 rounded-lg text-xs font-semibold transition bg-sky-500/20 text-sky-300 border border-sky-500/40'
+        : 'py-1.5 px-2 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-zinc-200 border border-transparent';
+
+      btn916.className = !is169
+        ? 'py-1.5 px-2 rounded-lg text-xs font-semibold transition bg-sky-500/20 text-sky-300 border border-sky-500/40'
+        : 'py-1.5 px-2 rounded-lg text-xs font-semibold transition text-zinc-400 hover:text-zinc-200 border border-transparent';
+
+      const res = getExportResolution();
+      const total = getTotalFrames();
+      document.getElementById('statusResBadge').innerHTML = `${res.width} &times; ${res.height} (4K UHD)`;
+      document.getElementById('statusFpsBadge').innerHTML = `${state.fps} FPS &bull; ${total} Frames &bull; Silent`;
+
+      if (state.currentFrame >= total) state.currentFrame = 0;
+      fitPreviewCanvas();
+      validateSeamlessLoop();
+    }
+
+    // Buttons & Inputs
+    document.getElementById('applyCodeBtn').addEventListener('click', () => applyUserCode(false));
+    document.getElementById('resetSampleBtn').addEventListener('click', () => {
+      codeEditor.value = DEFAULT_SAMPLE_CODE;
+      applyUserCode(false);
+    });
+
+    document.getElementById('ratio169Btn').addEventListener('click', () => {
+      if (state.isRendering || state.aspectRatio === '16:9') return;
+      state.aspectRatio = '16:9';
+      syncSettingsUI();
+    });
+
+    document.getElementById('ratio916Btn').addEventListener('click', () => {
+      if (state.isRendering || state.aspectRatio === '9:16') return;
+      state.aspectRatio = '9:16';
+      syncSettingsUI();
+    });
+
+    document.getElementById('fpsInput').addEventListener('change', (e) => {
+      if (state.isRendering) return;
+      const val = parseInt(e.target.value, 10) || 30;
+      state.fps = val;
+      syncSettingsUI();
+    });
+
+    document.getElementById('durationInput').addEventListener('change', (e) => {
+      if (state.isRendering) return;
+      let val = parseInt(e.target.value, 10);
+      if (!Number.isFinite(val) || val < 1) val = 1;
+      if (val > 60) val = 60;
+      e.target.value = val;
+      state.durationSec = val;
+      syncSettingsUI();
+    });
+
+    document.getElementById('playPauseBtn').addEventListener('click', () => {
+      if (state.isRendering) return;
+      state.isPlaying = !state.isPlaying;
+      state.lastFrameTime = 0;
+      syncPlayButton();
+    });
+
+    document.getElementById('prevFrameBtn').addEventListener('click', () => {
+      if (state.isRendering) return;
+      state.isPlaying = false;
+      syncPlayButton();
+      renderPreviewFrame(state.currentFrame - 1);
+    });
+
+    document.getElementById('nextFrameBtn').addEventListener('click', () => {
+      if (state.isRendering) return;
+      state.isPlaying = false;
+      syncPlayButton();
+      renderPreviewFrame(state.currentFrame + 1);
+    });
+
+    frameScrubber.addEventListener('input', (e) => {
+      if (state.isRendering) return;
+      state.isPlaying = false;
+      syncPlayButton();
+      renderPreviewFrame(parseInt(e.target.value, 10) || 0);
+    });
+
+    document.getElementById('renderMp4Btn').addEventListener('click', renderOffline4KMP4);
+    document.getElementById('downloadCsvBtn').addEventListener('click', downloadAdobeStockCSV);
+    document.getElementById('cancelRenderBtn').addEventListener('click', () => {
+      state.cancelRequested = true;
+    });
+
+    // Editor quality-of-life: Tab indent & Ctrl+Enter to apply
+    codeEditor.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        applyUserCode(false);
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = codeEditor.selectionStart;
+        const end = codeEditor.selectionEnd;
+        codeEditor.value = codeEditor.value.substring(0, start) + '  ' + codeEditor.value.substring(end);
+        codeEditor.selectionStart = codeEditor.selectionEnd = start + 2;
+      }
+    });
+
+    // =========================================================================
+    // 10. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('resize', fitPreviewCanvas);
+
+    window.addEventListener('load', () => {
+      // Check WebCodecs API availability
+      const badge = document.getElementById('webcodecsBadge');
+      if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> WebCodecs Ready (H.264 4K)`;
+      } else {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span> WebCodecs Unavailable`;
+        badge.classList.add('border-rose-500/40', 'text-rose-300');
+      }
+
+      codeEditor.value = DEFAULT_SAMPLE_CODE;
+      syncSettingsUI();
+      applyUserCode(true);
+      syncPlayButton();
+      requestAnimationFrame(animationLoop);
+    });
+  </script>
+</body>
+</html>
